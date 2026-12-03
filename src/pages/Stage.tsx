@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, stagger, useReducedMotion, type Variants } from "motion/react";
 import { Loader2, Sparkles } from "lucide-react";
 import { supabase } from "../lib/supabase.ts";
@@ -51,6 +51,7 @@ export default function Stage() {
 
   return (
     <main className="flex min-h-dvh flex-col overflow-hidden px-4 py-8 sm:px-12 sm:py-12">
+      <StageLoop live={act !== null} />
       <header className="flex items-center justify-between gap-4">
         <p className="font-heavy text-[15px] uppercase tracking-[0.2em] text-text-on-glass sm:text-[20px]">
           Nourish GOT <span className="text-gold">Talent</span>
@@ -81,6 +82,45 @@ export default function Stage() {
 }
 
 /* ------------------------------------------------------------------ */
+
+// The LED backdrop: a seamless 20 s spotlight-stage loop, rendered at the LED
+// wall's native 1520x640 (public/stage-loop.mp4). Full strength while an act is
+// on stage, dimmed between acts. It pauses when the tab is hidden, and under
+// prefers-reduced-motion only its still poster frame shows. z-index -1 puts it
+// above body::before's gradient and below everything else on the page.
+function StageLoop({ live }: { live: boolean }) {
+  const reduced = useReducedMotion() ?? false;
+  const visible = usePageVisible();
+  const ref = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    if (!reduced && visible) {
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  }, [reduced, visible]);
+
+  return (
+    <motion.video
+      ref={ref}
+      aria-hidden
+      src="/stage-loop.mp4"
+      poster="/stage-loop-poster.jpg"
+      muted
+      loop
+      playsInline
+      preload="auto"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: live ? 1 : 0.4 }}
+      transition={{ duration: reduced ? 0.2 : 1.2, ease: "easeInOut" }}
+      className="pointer-events-none fixed inset-0 size-full object-cover"
+      style={{ zIndex: -1 }}
+    />
+  );
+}
 
 // The judge phone's 200ms slide reads as a hard cut from the back of a hall,
 // so the projector stages its own reveal: the spotlight blooms, the act number
