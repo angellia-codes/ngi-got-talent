@@ -65,17 +65,83 @@ export function planPlayback(s: AudioSettings, nowMs: number, catchUp: boolean):
   return { kind: s.audio_state === "playing" ? "play" : "pause", track, at };
 }
 
+// Strictly newer only. A reconnect's re-read that lands after a fresher
+// Realtime command (Stop, say) must not undo it, and a re-read of the same
+// command must not re-seek a track that is already playing correctly.
+// Compared as instants: PostgREST and Realtime may format the same timestamptz
+// differently.
+export function isNewerAudio(next: AudioSettings, current: AudioSettings | null): boolean {
+  return !current || Date.parse(next.audio_changed_at) > Date.parse(current.audio_changed_at);
+}
+
 export const STAGE_AUDIO_CHANNEL = "stage-audio";
 export const FADE_MS = 1000;
 
-// What the sound-enabled stage screen reports over presence: what it is
-// actually doing, as opposed to what event_settings asked of it.
+// What the sound-enabled stage screen reports, about once a second over
+// Realtime broadcast: what it is actually doing, as opposed to what
+// event_settings asked of it. Broadcast, not presence: presence allows only 5
+// track() calls per client per 30 s, and going over closes the channel.
 export type StageReport = {
   unlocked: boolean;
   code: string | null;
-  state: AudioState | "ended";
+  state: AudioState | "ended" | "error";
   position: number;
 };
+
+export type ElementState = { ended: boolean; paused: boolean; failed: boolean };
+
+// The stage's honest answer for the current track's element (null when there
+// is no current track).
+export function stageState(
+  s: AudioSettings,
+  el: ElementState | null,
+  nowMs: number,
+): StageReport["state"] {
+  if (!el) return "stopped";
+  if (el.failed) return "error";
+  if (el.ended) return "ended";
+  if (!el.paused) return "playing";
+  const track = trackFor(s.audio_code);
+  if (s.audio_state === "playing" && track && livePosition(s, nowMs) >= track.duration) return "ended";
+  if (s.audio_state === "paused") return "paused";
+  return "stopped";
+}
+
+export type MusicPill =
+  | "Playing"
+  | "Paused"
+  | "Finished"
+  | "Not playing on stage"
+  | "Track failed on stage";
+
+// The pill on an act's music row. "Playing" only when the stage says so —
+// never on the database's word alone, which would show Playing to a silent room.
+export function musicPill(
+  code: string,
+  s: AudioSettings | null,
+  report: StageReport | null,
+): MusicPill | null {
+  if (!s || s.audio_code !== code) return null;
+  const r = report?.code === code ? report : null;
+  if (r?.state === "error") return "Track failed on stage";
+  if (s.audio_state === "paused") return "Paused";
+  if (r?.state === "playing") return "Playing";
+  if (r?.state === "ended") return "Finished";
+  return "Not playing on stage";
+}
+
+export const STAGE_REPORT_TTL_MS = 4000;
+
+// Admin's list of live stage screens: anything not heard from within the TTL
+// is gone (closed, asleep, off the wifi).
+export function liveReports(
+  seen: Map<string, { report: StageReport; at: number }>,
+  nowMs: number,
+): StageReport[] {
+  return [...seen.values()]
+    .filter((entry) => nowMs - entry.at <= STAGE_REPORT_TTL_MS)
+    .map((entry) => entry.report);
+}
 
 export type StageSoundStatus = "missing" | "duplicate" | "blocked" | "ok";
 

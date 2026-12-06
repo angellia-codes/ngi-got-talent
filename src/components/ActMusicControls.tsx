@@ -3,6 +3,7 @@ import { Music, Pause, Play, Square } from "lucide-react";
 import {
   formatClock,
   livePosition,
+  musicPill,
   trackFor,
   type AudioSettings,
   type AudioState,
@@ -40,7 +41,14 @@ export function ActMusicControls({
     return settings ? livePosition(settings, Date.now()) : 0;
   }
 
-  const pill = playing ? "Playing" : paused ? "Paused" : mine && ended ? "Finished" : null;
+  // The pill trusts the stage's own report; the buttons follow the intent.
+  const pill = musicPill(code, settings, report);
+  const pillStyle =
+    pill === "Playing"
+      ? "bg-gold text-bg-base"
+      : pill === "Paused" || pill === "Finished"
+        ? "border border-gold/60 text-gold-light"
+        : "border border-secondary bg-secondary/20 text-text-on-glass";
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-glass-border pt-4">
@@ -48,12 +56,7 @@ export function ActMusicControls({
         <Music size={16} strokeWidth={2} className="text-gold" aria-hidden />
         Track {formatClock(track.duration)}
         {pill && (
-          <span
-            className={
-              "rounded-pill px-3 py-1 font-semibold " +
-              (playing ? "bg-gold text-bg-base" : "border border-gold/60 text-gold-light")
-            }
-          >
+          <span className={"rounded-pill px-3 py-1 font-semibold " + pillStyle}>
             {pill}
           </span>
         )}

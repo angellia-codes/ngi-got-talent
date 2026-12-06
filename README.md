@@ -191,8 +191,14 @@ Acts with a backing track get a music row on their Admin card: **Play**,
 - Plain `/stage` never plays sound, so an audience phone on the public link
   stays silent.
 - The **Stage sound** line on Admin shows what the laptop is actually doing:
-  not connected, sound blocked (nobody has clicked it yet), two screens with
-  sound on (close one, or the music plays twice), or connected.
+  not connected, sound blocked (nobody has clicked it yet — any click on the
+  screen fixes it), two screens with sound on (close one, or the music plays
+  twice), or connected. Each act's pill comes from the stage's own report too:
+  **Playing** only when the room can hear it; otherwise **Not playing on
+  stage** or **Track failed on stage**.
+- The stage reports over Realtime *broadcast* about once a second, not
+  presence: Supabase allows only 5 presence calls per client per 30 s and
+  closes the channel past that. Admin drops a screen silent for 4 s.
 
 ### Pre-show checklist (on the LED laptop, before doors)
 

@@ -62,7 +62,7 @@ Files go to `public/audio/<code>.mp3`. Code → file map is a constant in the ap
   shows a small "Click to enable sound" chip in a corner until clicked; Admin
   shows "Sound blocked on stage laptop" until then.
 - **Status back:** `/stage` reports {connected, sound unlocked, state, track,
-  position} over realtime presence about once a second. Read-only, so public is
+  position} over Realtime broadcast about once a second (amended: presence allows only 5 calls per 30 s). Read-only, so public is
   fine. Admin's connection status and Play/Pause state come from this report, so
   they show what the laptop is actually doing.
 
@@ -79,3 +79,9 @@ Files go to `public/audio/<code>.mp3`. Code → file map is a constant in the ap
   phone opening it would otherwise play the music too. Plain `/stage` stays
   silent; Admin warns if more than one sound-enabled screen is connected.
 - Audio state is keyed by act code (`audio_code`), not performance id — see Design.
+- **Stage reports go over Realtime broadcast, not presence** (final review):
+  Supabase allows 5 presence calls per client per 30 s and closes the channel
+  past that. Admin drops a screen it hasn't heard from in 4 s.
+- **Admin's pill trusts the stage's report** (final review): "Playing" only
+  when the stage says it is playing; otherwise "Not playing on stage" or
+  "Track failed on stage". A click anywhere on the stage screen enables sound.

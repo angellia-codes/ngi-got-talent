@@ -19,6 +19,14 @@ export default function Stage() {
   const [sound] = useState(() => new URLSearchParams(window.location.search).get("sound") === "1");
   const { unlocked, unlock } = useStageAudio(sound);
 
+  // The stage crew is told to "click the stage screen once", so any click
+  // anywhere counts — not only the corner chip.
+  useEffect(() => {
+    if (!sound || unlocked) return;
+    document.addEventListener("pointerdown", unlock, { once: true });
+    return () => document.removeEventListener("pointerdown", unlock);
+  }, [sound, unlocked, unlock]);
+
   const load = useCallback(async () => {
     const { data } = await supabase
       .from("performances")
