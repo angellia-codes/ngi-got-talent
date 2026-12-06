@@ -2,7 +2,7 @@
 // laptop should be. Pure — no DOM, no Supabase — so it runs under `node --test`.
 //
 // Tracks are keyed by the act's reference code, not by the file name the act
-// sent in. GT-008 and GT-009 sing live and have none.
+// sent in. GT-009 sings live and has none.
 
 export type AudioState = "stopped" | "playing" | "paused";
 
@@ -14,6 +14,7 @@ const DURATIONS: Record<string, number> = {
   "GT-005": 364.68, // Kisyanto
   "GT-006": 298.84, // 5G-5 GORGEUS
   "GT-007": 348.89, // Neng Bohay – Abang Jambret
+  "GT-008": 280.27, // Rafael Agung
   "GT-010": 216.74, // Cas Cis Cus
 };
 

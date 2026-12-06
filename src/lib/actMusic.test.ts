@@ -26,8 +26,8 @@ const s = (o: Partial<AudioSettings>): AudioSettings => ({
   ...o,
 });
 
-test("track map holds exactly the five recorded acts", () => {
-  assert.deepEqual(Object.keys(TRACKS).sort(), ["GT-004", "GT-005", "GT-006", "GT-007", "GT-010"]);
+test("track map holds exactly the six recorded acts", () => {
+  assert.deepEqual(Object.keys(TRACKS).sort(), ["GT-004", "GT-005", "GT-006", "GT-007", "GT-008", "GT-010"]);
   assert.equal(trackFor("GT-005")?.duration, 364.68);
   assert.equal(trackFor("GT-005")?.src, "/audio/GT-005.mp3");
   assert.equal(trackFor("GT-009"), null);
