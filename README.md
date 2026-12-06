@@ -201,6 +201,14 @@ Acts with a backing track get a music row on their Admin card: **Play**,
   presence: Supabase allows only 5 presence calls per client per 30 s and
   closes the channel past that. Admin drops a screen silent for 4 s.
 
+### Intro film
+
+`/stage` has a **Play intro** button (bottom left) that plays
+`public/stage-intro.mp4` — 20 s, 1520×640, with sound — over the whole screen,
+then hands back to the stage. **Skip intro** (bottom right) stops it early. In
+full screen the buttons and the cursor hide until the mouse moves, so nothing
+sits on the LED wall. Muted on `/stage?sound=0`.
+
 ### Pre-show checklist (on the LED laptop, before doors)
 
 1. Open `/stage` in Chrome and press **Full screen** (bottom left).

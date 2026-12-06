@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, stagger, useReducedMotion, type Variants } from "motion/react";
-import { Loader2, Maximize, Sparkles, Volume2 } from "lucide-react";
+import { Clapperboard, Loader2, Maximize, Sparkles, Volume2, X } from "lucide-react";
 import { supabase } from "../lib/supabase.ts";
 import { useStageAudio } from "../lib/useStageAudio.ts";
 import { actLabel, categoryLabel, type Performance } from "../lib/types.ts";
@@ -20,6 +20,25 @@ export default function Stage() {
   const [sound] = useState(() => new URLSearchParams(window.location.search).get("sound") !== "0");
   const { unlocked, unlock } = useStageAudio(sound);
   const fullscreen = useFullscreen();
+  const mouseActive = useMouseActive();
+  // In full screen the controls would sit on the LED wall, so they only show
+  // while the mouse is moving; out of full screen they always show.
+  const showControls = !fullscreen || mouseActive;
+  const intro = useRef<HTMLVideoElement>(null);
+  const [introPlaying, setIntroPlaying] = useState(false);
+
+  function playIntro() {
+    const video = intro.current;
+    if (!video) return;
+    video.currentTime = 0;
+    setIntroPlaying(true);
+    void video.play().catch(() => setIntroPlaying(false));
+  }
+
+  function closeIntro() {
+    intro.current?.pause();
+    setIntroPlaying(false);
+  }
 
   // The stage crew is told to "click the stage screen once", so any click
   // anywhere counts — not only the corner chip.
@@ -65,28 +84,64 @@ export default function Stage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col overflow-hidden px-4 py-8 sm:px-12 sm:py-12">
+    <main
+      className={
+        "flex min-h-dvh flex-col overflow-hidden px-4 py-8 sm:px-12 sm:py-12" +
+        (showControls ? "" : " cursor-none")
+      }
+    >
       <StageLoop live={act !== null} />
-      {!fullscreen && (
-        // Gone once the screen is full; Esc brings it back. Its click also
-        // counts as the one click that enables sound.
+
+      {/* The intro film: always mounted and preloaded so it starts the instant
+          the button is pressed, on top of everything, then hands back to the
+          stage when it ends. Muted on the silent /stage?sound=0. */}
+      <video
+        ref={intro}
+        src="/stage-intro.mp4"
+        preload="auto"
+        playsInline
+        muted={!sound}
+        onEnded={closeIntro}
+        aria-hidden={!introPlaying}
+        className={
+          "fixed inset-0 z-20 size-full bg-black object-contain" + (introPlaying ? "" : " hidden")
+        }
+      />
+      {introPlaying && showControls && (
         <button
           type="button"
-          onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}
-          className="glass fixed bottom-4 left-4 z-10 flex min-h-11 items-center gap-2 rounded-pill px-4 font-sans text-button font-semibold text-text-on-glass transition-colors hover:border-gold/60"
+          onClick={closeIntro}
+          className={CONTROL + " fixed bottom-4 right-4 z-30"}
         >
-          <Maximize size={20} strokeWidth={2} className="text-gold" aria-hidden />
-          Full screen
+          <X size={20} strokeWidth={2} className="text-gold" aria-hidden />
+          Skip intro
         </button>
+      )}
+
+      {showControls && !introPlaying && (
+        // Bottom left. Either click also counts as the one click that enables
+        // sound. Full screen is gone once the screen is full; Esc brings it back.
+        <div className="fixed bottom-4 left-4 z-10 flex gap-2">
+          {!fullscreen && (
+            <button
+              type="button"
+              onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}
+              className={CONTROL}
+            >
+              <Maximize size={20} strokeWidth={2} className="text-gold" aria-hidden />
+              Full screen
+            </button>
+          )}
+          <button type="button" onClick={playIntro} className={CONTROL}>
+            <Clapperboard size={20} strokeWidth={2} className="text-gold" aria-hidden />
+            Play intro
+          </button>
+        </div>
       )}
       {sound && !unlocked && (
         // Browsers block sound until the page is clicked once. Small and in a
         // corner, because it shows on the LED wall until someone clicks it.
-        <button
-          type="button"
-          onClick={unlock}
-          className="glass fixed bottom-4 right-4 z-10 flex min-h-11 items-center gap-2 rounded-pill px-4 font-sans text-button font-semibold text-text-on-glass transition-colors hover:border-gold/60"
-        >
+        <button type="button" onClick={unlock} className={CONTROL + " fixed bottom-4 right-4 z-10"}>
           <Volume2 size={20} strokeWidth={2} className="text-gold" aria-hidden />
           Click to enable sound
         </button>
@@ -253,6 +308,32 @@ const SCENE_VARIANTS = {
     badge: fade,
   },
 } satisfies Record<string, Record<string, Variants>>;
+
+const CONTROL =
+  "glass flex min-h-11 items-center gap-2 rounded-pill px-4 font-sans text-button font-semibold text-text-on-glass transition-colors hover:border-gold/60";
+
+const MOUSE_IDLE_MS = 3000;
+
+// True while the mouse has moved in the last few seconds.
+function useMouseActive() {
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const onMove = () => {
+      setActive(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setActive(false), MOUSE_IDLE_MS);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerdown", onMove);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onMove);
+    };
+  }, []);
+  return active;
+}
 
 function subscribeFullscreen(onChange: () => void) {
   document.addEventListener("fullscreenchange", onChange);
