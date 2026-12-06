@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, stagger, useReducedMotion, type Variants } from "motion/react";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles, Volume2 } from "lucide-react";
 import { supabase } from "../lib/supabase.ts";
+import { useStageAudio } from "../lib/useStageAudio.ts";
 import { actLabel, categoryLabel, type Performance } from "../lib/types.ts";
 
 type OnStage = Performance & { outlet: { name: string } | null };
@@ -13,6 +14,10 @@ export default function Stage() {
   const [act, setAct] = useState<OnStage | null>(null);
   const [loading, setLoading] = useState(true);
   const reduced = useReducedMotion();
+  // Only the LED laptop opens /stage?sound=1. The plain public URL stays silent,
+  // so an audience phone on /stage never plays the act music.
+  const [sound] = useState(() => new URLSearchParams(window.location.search).get("sound") === "1");
+  const { unlocked, unlock } = useStageAudio(sound);
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -52,6 +57,18 @@ export default function Stage() {
   return (
     <main className="flex min-h-dvh flex-col overflow-hidden px-4 py-8 sm:px-12 sm:py-12">
       <StageLoop live={act !== null} />
+      {sound && !unlocked && (
+        // Browsers block sound until the page is clicked once. Small and in a
+        // corner, because it shows on the LED wall until someone clicks it.
+        <button
+          type="button"
+          onClick={unlock}
+          className="glass fixed bottom-4 right-4 z-10 flex min-h-11 items-center gap-2 rounded-pill px-4 font-sans text-button font-semibold text-text-on-glass transition-colors hover:border-gold/60"
+        >
+          <Volume2 size={20} strokeWidth={2} className="text-gold" aria-hidden />
+          Click to enable sound
+        </button>
+      )}
       <header className="flex items-center justify-between gap-4">
         <p className="font-heavy text-[15px] uppercase tracking-[0.2em] text-text-on-glass sm:text-[20px]">
           Nourish GOT <span className="text-gold">Talent</span>
