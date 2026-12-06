@@ -18,7 +18,7 @@ on the night, one operator drives both the stage screen and the music.
 - No upload screen; tracks ship with the app.
 - No volume control in the app; volume is the mixer's job.
 - No music for live singers (I Gede Androzz GT-009, Rafael Agung GT-008).
-- No timer on the LED wall.
+- No timer or overtime warning anywhere (LED wall or Admin).
 
 ## Anti-goals (failure even if it "works")
 - Music cuts out by itself mid-act (auto-stop at 5:00, a status change, a refresh).
@@ -48,8 +48,8 @@ Files go to `public/audio/<code>.mp3`. Code → file map is a constant in the ap
 - Play is separate from "On stage". Order on the night: On stage → Play.
 - One track at a time; Play on another act replaces the current one.
 - Stop fades out over ~1 s.
-- Admin card shows elapsed / total and a warning colour from 4:30. No auto-cut,
-  matching the rule of a verbal warning only.
+- No timer or 4:30 warning on the Admin card (Angel, 6 Dec). Music never
+  auto-cuts, matching the rule of a verbal warning only.
 
 ## Design
 - **Migration:** `event_settings` gains `audio_code` (the act's reference code — `/stage` can't read not-started acts by id under RLS, and a sound check happens before an act is on stage), `audio_state`
@@ -63,8 +63,8 @@ Files go to `public/audio/<code>.mp3`. Code → file map is a constant in the ap
   shows "Sound blocked on stage laptop" until then.
 - **Status back:** `/stage` reports {connected, sound unlocked, state, track,
   position} over realtime presence about once a second. Read-only, so public is
-  fine. Admin's timer and connection dot come from this report, so they show
-  what the laptop is actually doing.
+  fine. Admin's connection status and Play/Pause state come from this report, so
+  they show what the laptop is actually doing.
 
 ## Left to the builder (my calls, flag if wrong)
 - Exact column types and the RPC's validation (e.g. reject Play for an act
