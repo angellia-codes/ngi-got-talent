@@ -1,3 +1,4 @@
+import type { AudioSettings } from "./actMusic.ts";
 
 export type PerformanceCategory = "dance" | "sing" | "band" | "drama" | "other";
 export type PerformerType = "single" | "duo" | "group";
@@ -52,7 +53,7 @@ export type Score = {
   updated_at: string;
 };
 
-export type EventSettings = {
+export type EventSettings = AudioSettings & {
   id: number;
   leaderboard_state: LeaderboardState;
   judge_count: number;

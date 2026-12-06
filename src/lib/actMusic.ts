@@ -37,7 +37,9 @@ export function formatClock(seconds: number): string {
 export type AudioSettings = {
   audio_code: string | null;
   audio_state: AudioState;
-  audio_position: number;
+  // Postgres numeric: PostgREST sends it as a string ("12.5"), Realtime as a
+  // number. Always read it through Number().
+  audio_position: number | string;
   audio_changed_at: string;
 };
 
