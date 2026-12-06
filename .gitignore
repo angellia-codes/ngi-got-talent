@@ -16,3 +16,4 @@ npm-debug.log*
 
 # Remotion reel: renders are rebuilt with `npm run render` in video/.
 video/out
+.superpowers/
