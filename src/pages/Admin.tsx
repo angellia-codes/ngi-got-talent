@@ -15,8 +15,11 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import PinGate, { storedPin } from "../components/PinGate.tsx";
+import { ActMusicControls } from "../components/ActMusicControls.tsx";
 import { Select } from "../components/Select.tsx";
 import { supabase } from "../lib/supabase.ts";
+import { stageSoundStatus, type StageSoundStatus } from "../lib/actMusic.ts";
+import { useStageReports } from "../lib/useStageReports.ts";
 import {
   CATEGORY_OPTIONS,
   LEADERBOARD_STATE_OPTIONS,
@@ -48,6 +51,7 @@ function AdminBoard() {
   const [outletFilter, setOutletFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [performerFilter, setPerformerFilter] = useState("");
+  const reports = useStageReports();
 
   const load = useCallback(async () => {
     // The roster cannot be read straight from the table: public_read_started_
@@ -197,6 +201,8 @@ function AdminBoard() {
       {settings && (
         <SettingsPanel
           settings={settings}
+          soundStatus={stageSoundStatus(reports)}
+          soundScreens={reports.length}
           busy={busy}
           onLeaderboardState={(state) =>
             void call("admin_update_settings", { p_leaderboard_state: state })
@@ -260,6 +266,17 @@ function AdminBoard() {
               canMoveUp={!filtering && index > 0}
               canMoveDown={!filtering && index < filtered.length - 1}
               onMove={(direction) => move(row.id, direction)}
+              music={
+                <ActMusicControls
+                  code={row.reference_code}
+                  settings={settings}
+                  report={reports.find((r) => r.code === row.reference_code) ?? null}
+                  busy={busy}
+                  onCommand={(state, code, position) =>
+                    void call("admin_audio", { p_state: state, p_code: code, p_position: position })
+                  }
+                />
+              }
               onStatus={(status) => setStatus(row, status)}
               onUnlock={(slotNumber) =>
                 void call("admin_unlock_scores", {
@@ -283,13 +300,24 @@ function AdminBoard() {
   );
 }
 
+const SOUND_STATUS: Record<StageSoundStatus, { ok: boolean; text: (n: number) => string }> = {
+  missing: { ok: false, text: () => "Stage laptop not connected — open /stage?sound=1 on it" },
+  duplicate: { ok: false, text: (n) => `${n} stage screens have sound on — close all but one` },
+  blocked: { ok: false, text: () => "Sound blocked — click the stage screen once" },
+  ok: { ok: true, text: () => "Stage laptop connected" },
+};
+
 function SettingsPanel({
   settings,
+  soundStatus,
+  soundScreens,
   busy,
   onLeaderboardState,
   onJudgeCount,
 }: {
   settings: EventSettings;
+  soundStatus: StageSoundStatus;
+  soundScreens: number;
   busy: boolean;
   onLeaderboardState: (state: LeaderboardState) => void;
   onJudgeCount: (count: number) => void;
@@ -297,6 +325,23 @@ function SettingsPanel({
   return (
     <section className="glass-dense rounded-card p-4 sm:p-6">
       <h2 className="font-display text-card-title text-text-on-glass">Event</h2>
+
+      <p
+        role="status"
+        className="mt-3 flex items-center gap-2 font-sans text-caption text-text-on-glass"
+      >
+        <span
+          aria-hidden
+          className={
+            "size-2.5 shrink-0 rounded-pill " +
+            (SOUND_STATUS[soundStatus].ok ? "bg-gold" : "animate-pulse bg-secondary")
+          }
+        />
+        <span>
+          <span className="text-text-on-glass/60">Stage sound: </span>
+          {SOUND_STATUS[soundStatus].text(soundScreens)}
+        </span>
+      </p>
 
       <fieldset className="mt-4">
         <legend className="font-sans text-caption text-text-on-glass/60">Leaderboard</legend>
@@ -374,6 +419,7 @@ function ActCard({
   onMove,
   onStatus,
   onUnlock,
+  music,
 }: {
   row: AdminPerformanceRow;
   position: number;
@@ -384,6 +430,7 @@ function ActCard({
   onMove: (direction: -1 | 1) => void;
   onStatus: (status: PerformanceStatus) => void;
   onUnlock: (slotNumber: number) => void;
+  music: ReactNode;
 }) {
   const reduced = useReducedMotion();
 
@@ -487,6 +534,8 @@ function ActCard({
           </div>
         )}
       </div>
+
+      {music}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {row.status === "on_stage" ? (
