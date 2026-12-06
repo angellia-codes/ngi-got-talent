@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, stagger, useReducedMotion, type Variants } from "motion/react";
-import { Loader2, Sparkles, Volume2 } from "lucide-react";
+import { Loader2, Maximize, Sparkles, Volume2 } from "lucide-react";
 import { supabase } from "../lib/supabase.ts";
 import { useStageAudio } from "../lib/useStageAudio.ts";
 import { actLabel, categoryLabel, type Performance } from "../lib/types.ts";
@@ -18,6 +18,7 @@ export default function Stage() {
   // so an audience phone on /stage never plays the act music.
   const [sound] = useState(() => new URLSearchParams(window.location.search).get("sound") === "1");
   const { unlocked, unlock } = useStageAudio(sound);
+  const fullscreen = useFullscreen();
 
   // The stage crew is told to "click the stage screen once", so any click
   // anywhere counts — not only the corner chip.
@@ -65,6 +66,18 @@ export default function Stage() {
   return (
     <main className="flex min-h-dvh flex-col overflow-hidden px-4 py-8 sm:px-12 sm:py-12">
       <StageLoop live={act !== null} />
+      {!fullscreen && (
+        // Gone once the screen is full; Esc brings it back. Its click also
+        // counts as the one click that enables sound on ?sound=1.
+        <button
+          type="button"
+          onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}
+          className="glass fixed bottom-4 left-4 z-10 flex min-h-11 items-center gap-2 rounded-pill px-4 font-sans text-button font-semibold text-text-on-glass transition-colors hover:border-gold/60"
+        >
+          <Maximize size={20} strokeWidth={2} className="text-gold" aria-hidden />
+          Full screen
+        </button>
+      )}
       {sound && !unlocked && (
         // Browsers block sound until the page is clicked once. Small and in a
         // corner, because it shows on the LED wall until someone clicks it.
@@ -239,6 +252,15 @@ const SCENE_VARIANTS = {
     badge: fade,
   },
 } satisfies Record<string, Record<string, Variants>>;
+
+function subscribeFullscreen(onChange: () => void) {
+  document.addEventListener("fullscreenchange", onChange);
+  return () => document.removeEventListener("fullscreenchange", onChange);
+}
+
+function useFullscreen() {
+  return useSyncExternalStore(subscribeFullscreen, () => document.fullscreenElement !== null);
+}
 
 function subscribeVisibility(onChange: () => void) {
   document.addEventListener("visibilitychange", onChange);

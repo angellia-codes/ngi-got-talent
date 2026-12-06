@@ -202,8 +202,9 @@ Acts with a backing track get a music row on their Admin card: **Play**,
 
 ### Pre-show checklist (on the LED laptop, before doors)
 
-1. Open `/stage?sound=1` in Chrome, go full screen, and click the screen once
-   — the "Click to enable sound" chip disappears.
+1. Open `/stage?sound=1` in Chrome and press **Full screen** (bottom left).
+   That click also enables sound — the "Click to enable sound" chip
+   disappears. Esc leaves full screen and brings the button back.
 2. On Admin, **Stage sound** reads "Stage laptop connected".
 3. Press Play on one act, confirm sound through the PA, press Stop.
 4. Laptop on mains power, sleep off.
