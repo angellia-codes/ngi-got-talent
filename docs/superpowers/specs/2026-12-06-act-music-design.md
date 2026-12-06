@@ -1,6 +1,6 @@
 # Act music — Admin remote, stage laptop plays
 
-Date: 2026-12-06 · Show: 8 Dec 2026 · Status: awaiting approval
+Date: 2026-12-06 · Show: 8 Dec 2026 · Status: approved 2026-12-06 (amended in planning, see below)
 
 ## Intent
 Each act with a backing track gets Play / Pause / Stop on its Admin card. The
@@ -52,10 +52,9 @@ Files go to `public/audio/<code>.mp3`. Code → file map is a constant in the ap
   matching the rule of a verbal warning only.
 
 ## Design
-- **Migration:** `event_settings` gains `audio_performance_id`, `audio_state`
+- **Migration:** `event_settings` gains `audio_code` (the act's reference code — `/stage` can't read not-started acts by id under RLS, and a sound check happens before an act is on stage), `audio_state`
   (stopped / playing / paused), `audio_position` (seconds at last change),
-  `audio_changed_at`. New RPC `admin_audio(p_pin, p_performance_id, p_command,
-  p_position)`, `require_admin` guard, same pattern as the other admin RPCs.
+  `audio_changed_at`. New RPC `admin_audio(p_pin, p_state, p_code, p_position)`, `require_admin` guard, same pattern as the other admin RPCs.
 - **/stage:** preloads all five tracks on open (33 MB, so venue wifi doesn't
   matter mid-act). Plays, pauses or fades out on change. On load while
   `playing`, resumes at `audio_position + (now − audio_changed_at)`.
@@ -74,3 +73,9 @@ Files go to `public/audio/<code>.mp3`. Code → file map is a constant in the ap
 - Clock-skew handling between the stage laptop and the database server.
 - A short pre-show checklist in the README: open `/stage`, click once, sound
   check one track from Admin.
+
+## Amendments made while planning
+- **Only `/stage?sound=1` plays audio.** `/stage` is public, so an audience
+  phone opening it would otherwise play the music too. Plain `/stage` stays
+  silent; Admin warns if more than one sound-enabled screen is connected.
+- Audio state is keyed by act code (`audio_code`), not performance id — see Design.
