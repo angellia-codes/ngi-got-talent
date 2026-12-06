@@ -39,7 +39,8 @@ npm run dev
 | `/register` | Participants | Public, no login | The registration form |
 | `/admin` | Admin | Admin PIN | Running order, stage advance, leaderboard state, judge count, ties, score unlock |
 | `/judge` | Judges | Judge PIN, then a judge slot | The rubric for whatever act is on stage |
-| `/stage` | Everyone | Public, no login | The projector screen: whichever act is on stage, live |
+| `/stage` | Everyone | Public, no login | The projector screen: whichever act is on stage, live. Silent |
+| `/stage?sound=1` | The LED laptop only | Public, no login | The same screen, plus it plays the act music Admin starts — see Act music |
 | `/leaderboard` | Everyone | Public, gated by leaderboard state | The big-screen standings and reveal |
 
 ## How access works
@@ -68,6 +69,7 @@ the owner and is unaffected by either lock:
 | `admin_set_status(pin, id, status)` | Admin PIN | Stage advance; closes out the live act in the same transaction |
 | `admin_update_settings(pin, state, count)` | Admin PIN | Leaderboard state and judge count; activates/deactivates slots |
 | `admin_unlock_scores(pin, id, slot)` | Admin PIN | Clears the submit lock on one judge's scores for one act |
+| `admin_audio(pin, state, code, position)` | Admin PIN | Plays, pauses or stops an act's backing track on the stage laptop |
 | `judge_submit_scores(pin, id, slot, points)` | Judge PIN | Validates the whole rubric and locks it in one transaction |
 
 Supabase's security advisor flags these as publicly executable `SECURITY
@@ -168,6 +170,38 @@ Tied acts share a rank position and nothing here picks between them — PRD §4
 makes that Admin's manual call, and Admin's tie-break panel shows the per-judge
 breakdown behind each tied average.
 
+## Act music
+
+Acts with a backing track get a music row on their Admin card: **Play**,
+**Pause**, **Stop**. Admin is the remote; the laptop running
+`/stage?sound=1` — the one cabled to the PA — plays the track.
+
+- Tracks ship with the app in `public/audio/`, named by act code. The list and
+  each track's length are in `src/lib/actMusic.ts`. Acts with no track (live
+  singers) get no music row. To add one: drop `GT-0NN.mp3` in
+  `public/audio/`, add its length to `DURATIONS`, redeploy.
+- Play is separate from **On stage**: put the act on stage, then press Play
+  when the performers are in position. One track at a time — Play on another
+  act fades the current one out. Stop fades over a second.
+- The music never cuts off by itself. There is no timer; the 4:30 overtime
+  warning is verbal.
+- `admin_audio` writes the state to `event_settings`; the stage follows it
+  over Realtime. A stage laptop that refreshes or drops wifi re-reads it and
+  picks the track up at the right second.
+- Plain `/stage` never plays sound, so an audience phone on the public link
+  stays silent.
+- The **Stage sound** line on Admin shows what the laptop is actually doing:
+  not connected, sound blocked (nobody has clicked it yet), two screens with
+  sound on (close one, or the music plays twice), or connected.
+
+### Pre-show checklist (on the LED laptop, before doors)
+
+1. Open `/stage?sound=1` in Chrome, go full screen, and click the screen once
+   — the "Click to enable sound" chip disappears.
+2. On Admin, **Stage sound** reads "Stage laptop connected".
+3. Press Play on one act, confirm sound through the PA, press Stop.
+4. Laptop on mains power, sleep off.
+
 ## Layout
 
 ```
@@ -177,16 +211,20 @@ src/
   App.tsx                    routes
   components/
     PinGate.tsx              the shared Admin/Judge PIN gate
+    ActMusicControls.tsx     the music row on an Admin act card
     Select.tsx               the styled select + the shared input class
   lib/
     supabase.ts              the client
     types.ts                 hand-written row types, mirroring the DB enums
+    actMusic.ts              track list + playback maths (pure, unit-tested)
+    useStageAudio.ts         the stage laptop's player
+    useStageReports.ts       Admin's view of what the stage is playing
   pages/
     Home.tsx                 the landing page, one card per screen
     Register.tsx             the public registration form
     Admin.tsx                stage management
     Judge.tsx                slot picker + rubric
-    Stage.tsx                projector display of the act on stage
+    Stage.tsx                projector display of the act on stage (+ act music on ?sound=1)
     Leaderboard.tsx          standings and the reveal
 supabase/
   migrations/                one concern per file, applied in order
@@ -198,7 +236,7 @@ supabase/
 
 ## Checks
 
-The three files in `supabase/tests/` are the self-tests: run them in the
+The four files in `supabase/tests/` are the self-tests: run them in the
 Supabase SQL editor. Every block expects the database to *reject* something, so
 **silence means it passed**.
 
@@ -206,13 +244,14 @@ Supabase SQL editor. Every block expects the database to *reject* something, so
 |---|---|
 | `registration_rules_test.sql` | The conditional-field constraints, the `CHECK`-passes-on-NULL trap, the RPC's trimming and validation, the one-act-on-stage index, PIN verification |
 | `admin_rules_test.sql` | Wrong-PIN rejection on every admin RPC, the hidden roster, running order, stage advance, judge count, standings while the leaderboard is hidden |
+| `audio_rules_test.sql` | Wrong PIN, unknown or missing act code, negative position, play/pause/stop writes, no direct anon write. Borrows an existing act's code, so it consumes no reference number |
 | `judging_rules_test.sql` | Wrong-PIN rejection, scoring an act that is not on stage, an inactive slot, every bad-payload shape, the submit lock, the unlock, and the averages the view and the admin RPC agree on |
 
 Each cleans up after itself but consumes values from
 `performance_reference_seq`; each file's header has the `setval` to rewind it.
 `judging_rules_test.sql` puts an act on stage, so do not run it during a show.
 
-There is no JS test runner — neither sibling app has one either.
+`npm test` runs the unit tests (`src/**/*.test.ts`) on Node's built-in runner — no test dependency.
 
 ## Out of scope
 

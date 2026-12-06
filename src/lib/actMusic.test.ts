@@ -5,6 +5,7 @@ import {
   formatClock,
   livePosition,
   planPlayback,
+  stageSoundStatus,
   trackFor,
   type AudioSettings,
 } from "./actMusic.ts";
@@ -54,4 +55,12 @@ test("planPlayback", () => {
   // Past the end of the track: a refresh after it finished must not restart it.
   assert.deepEqual(planPlayback(s({ audio_changed_at: at(400_000) }), NOW, true), { kind: "silent" });
   assert.deepEqual(planPlayback(s({ audio_code: "GT-009" }), NOW, true), { kind: "silent" });
+});
+
+test("stageSoundStatus", () => {
+  const r = (unlocked: boolean) => ({ unlocked, code: null, state: "stopped" as const, position: 0 });
+  assert.equal(stageSoundStatus([]), "missing");
+  assert.equal(stageSoundStatus([r(true), r(true)]), "duplicate");
+  assert.equal(stageSoundStatus([r(false)]), "blocked");
+  assert.equal(stageSoundStatus([r(true)]), "ok");
 });

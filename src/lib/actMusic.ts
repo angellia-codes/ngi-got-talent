@@ -76,3 +76,13 @@ export type StageReport = {
   state: AudioState | "ended";
   position: number;
 };
+
+export type StageSoundStatus = "missing" | "duplicate" | "blocked" | "ok";
+
+// Admin's one-line read of the sound-enabled stage screens. Two at once means
+// the music plays twice, so that is a problem, not a bonus.
+export function stageSoundStatus(reports: StageReport[]): StageSoundStatus {
+  if (reports.length === 0) return "missing";
+  if (reports.length > 1) return "duplicate";
+  return reports[0].unlocked ? "ok" : "blocked";
+}
