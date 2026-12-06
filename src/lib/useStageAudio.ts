@@ -21,8 +21,8 @@ const REPORT_EVERY_MS = 1000;
 // (admin_audio); this follows it and plays the preloaded tracks, then reports
 // what it is actually doing over broadcast so Admin never shows "playing" to a
 // silent room. Broadcast, not presence: presence allows 5 track() calls per
-// client per 30 s and closes the channel past that. Does nothing unless `enabled` — only /stage?sound=1 plays, so an
-// audience phone on the public /stage URL stays silent.
+// // client per 30 s and closes the channel past that. Does nothing unless
+// `enabled` (/stage?sound=0 is the silent version).
 export function useStageAudio(enabled: boolean): { unlocked: boolean; unlock: () => void } {
   const [unlocked, setUnlocked] = useState(false);
   const unlockedRef = useRef(false);

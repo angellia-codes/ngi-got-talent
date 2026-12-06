@@ -14,9 +14,10 @@ export default function Stage() {
   const [act, setAct] = useState<OnStage | null>(null);
   const [loading, setLoading] = useState(true);
   const reduced = useReducedMotion();
-  // Only the LED laptop opens /stage?sound=1. The plain public URL stays silent,
-  // so an audience phone on /stage never plays the act music.
-  const [sound] = useState(() => new URLSearchParams(window.location.search).get("sound") === "1");
+  // /stage plays the act music; /stage?sound=0 is a silent copy for previewing
+  // on a phone. (Angel, 6 Dec: one link for the LED laptop. Any screen that
+  // plays shows on Admin, which warns when two have sound on.)
+  const [sound] = useState(() => new URLSearchParams(window.location.search).get("sound") !== "0");
   const { unlocked, unlock } = useStageAudio(sound);
   const fullscreen = useFullscreen();
 
@@ -68,7 +69,7 @@ export default function Stage() {
       <StageLoop live={act !== null} />
       {!fullscreen && (
         // Gone once the screen is full; Esc brings it back. Its click also
-        // counts as the one click that enables sound on ?sound=1.
+        // counts as the one click that enables sound.
         <button
           type="button"
           onClick={() => void document.documentElement.requestFullscreen().catch(() => {})}

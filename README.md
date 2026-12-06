@@ -39,8 +39,8 @@ npm run dev
 | `/register` | Participants | Public, no login | The registration form |
 | `/admin` | Admin | Admin PIN | Running order, stage advance, leaderboard state, judge count, ties, score unlock |
 | `/judge` | Judges | Judge PIN, then a judge slot | The rubric for whatever act is on stage |
-| `/stage` | Everyone | Public, no login | The projector screen: whichever act is on stage, live. Silent |
-| `/stage?sound=1` | The LED laptop only | Public, no login | The same screen, plus it plays the act music Admin starts — see Act music |
+| `/stage` | The LED laptop | Public, no login | The projector screen: whichever act is on stage, live, plus the act music Admin starts — see Act music |
+| `/stage?sound=0` | Anyone previewing | Public, no login | The same screen, silent |
 | `/leaderboard` | Everyone | Public, gated by leaderboard state | The big-screen standings and reveal |
 
 ## How access works
@@ -174,7 +174,7 @@ breakdown behind each tied average.
 
 Acts with a backing track get a music row on their Admin card: **Play**,
 **Pause**, **Stop**. Admin is the remote; the laptop running
-`/stage?sound=1` — the one cabled to the PA — plays the track.
+`/stage` — the one cabled to the PA — plays the track.
 
 - Tracks ship with the app in `public/audio/`, named by act code. The list and
   each track's length are in `src/lib/actMusic.ts`. Acts with no track (live
@@ -188,8 +188,9 @@ Acts with a backing track get a music row on their Admin card: **Play**,
 - `admin_audio` writes the state to `event_settings`; the stage follows it
   over Realtime. A stage laptop that refreshes or drops wifi re-reads it and
   picks the track up at the right second.
-- Plain `/stage` never plays sound, so an audience phone on the public link
-  stays silent.
+- Any browser on `/stage` can play the music once someone clicks it, so keep
+  the link to the LED laptop; preview on a phone with `/stage?sound=0`. Admin
+  warns when two screens have sound on. (`/stage?sound=1` still works.)
 - The **Stage sound** line on Admin shows what the laptop is actually doing:
   not connected, sound blocked (nobody has clicked it yet — any click on the
   screen fixes it), two screens with sound on (close one, or the music plays
@@ -202,7 +203,7 @@ Acts with a backing track get a music row on their Admin card: **Play**,
 
 ### Pre-show checklist (on the LED laptop, before doors)
 
-1. Open `/stage?sound=1` in Chrome and press **Full screen** (bottom left).
+1. Open `/stage` in Chrome and press **Full screen** (bottom left).
    That click also enables sound — the "Click to enable sound" chip
    disappears. Esc leaves full screen and brings the button back.
 2. On Admin, **Stage sound** reads "Stage laptop connected".
@@ -231,7 +232,7 @@ src/
     Register.tsx             the public registration form
     Admin.tsx                stage management
     Judge.tsx                slot picker + rubric
-    Stage.tsx                projector display of the act on stage (+ act music on ?sound=1)
+    Stage.tsx                projector display of the act on stage (+ act music; silent on ?sound=0)
     Leaderboard.tsx          standings and the reveal
 supabase/
   migrations/                one concern per file, applied in order

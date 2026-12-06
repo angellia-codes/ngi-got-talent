@@ -301,7 +301,7 @@ function AdminBoard() {
 }
 
 const SOUND_STATUS: Record<StageSoundStatus, { ok: boolean; text: (n: number) => string }> = {
-  missing: { ok: false, text: () => "Stage laptop not connected — open /stage?sound=1 on it" },
+  missing: { ok: false, text: () => "Stage laptop not connected — open /stage on it" },
   duplicate: { ok: false, text: (n) => `${n} stage screens have sound on — close all but one` },
   blocked: { ok: false, text: () => "Sound blocked — click the stage screen once" },
   ok: { ok: true, text: () => "Stage laptop connected" },
