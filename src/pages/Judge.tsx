@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Loader2, Lock, TriangleAlert, UserRound } from "lucide-react";
 import PinGate, { clearPin, storedPin } from "../components/PinGate.tsx";
-import { slotView } from "../lib/judgeSlot.ts";
+import { slotView, slotsAfterFetch } from "../lib/judgeSlot.ts";
 import { supabase } from "../lib/supabase.ts";
 import {
   actLabel,
@@ -45,12 +45,13 @@ function JudgeBoard() {
     // Refetched whenever event_settings changes: admin_update_settings is what
     // activates and deactivates slots, and judge_slots is not in the realtime
     // publication itself.
-    const { data } = await supabase
+    const result = await supabase
       .from("judge_slots")
       .select("*")
       .eq("is_active", true)
       .order("slot_number");
-    setSlots((data ?? []) as JudgeSlot[]);
+    if (result.error) return; // keep the last good list; see slotsAfterFetch
+    setSlots((prev) => slotsAfterFetch(prev, result));
     setSlotsLoaded(true);
   }, []);
 
