@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { KeyRound, Loader2, TriangleAlert } from "lucide-react";
 import { supabase } from "../lib/supabase.ts";
 import { inputClass } from "./Select.tsx";
+import { pinFromSearch, searchWithoutPin } from "../lib/linkPin.ts";
 
 export type PinRole = "admin" | "judge";
 
@@ -24,11 +25,30 @@ export default function PinGate({
   children: ReactNode;
 }) {
   const reduced = useReducedMotion();
+  // Judge link `/judge?pin=XXXX`: stash the PIN before `checking` initialises
+  // so the existing verify flow picks it up and the PIN screen never shows.
+  // Judge only — an admin link with the PIN in it is too easy to leak.
+  // No URL change in here: StrictMode calls initialisers twice and the second
+  // call must still see the param.
+  const [fromLink] = useState(() => {
+    if (role !== "judge") return false;
+    const pin = pinFromSearch(window.location.search);
+    if (pin === null) return false;
+    sessionStorage.setItem(`gt_${role}_pin`, pin);
+    return true;
+  });
   const [unlocked, setUnlocked] = useState(false);
   const [checking, setChecking] = useState(() => storedPin(role) !== "");
   const [pin, setPin] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Keep the PIN out of the address bar, screenshots and re-shared links.
+  useEffect(() => {
+    if (!fromLink) return;
+    const { pathname, search, hash } = window.location;
+    window.history.replaceState(window.history.state, "", pathname + searchWithoutPin(search) + hash);
+  }, [fromLink]);
 
   useEffect(() => {
     if (!checking) return;
@@ -36,10 +56,13 @@ export default function PinGate({
       .rpc("verify_pin", { p_pin: storedPin(role), p_role: role })
       .then(({ data }) => {
         if (data === true) setUnlocked(true);
-        else clearPin(role);
+        else {
+          clearPin(role);
+          if (fromLink) setError("This link's PIN isn't right — check with the organiser.");
+        }
         setChecking(false);
       });
-  }, [checking, role]);
+  }, [checking, role, fromLink]);
 
   async function handleSubmit() {
     setSubmitting(true);
