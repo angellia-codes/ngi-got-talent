@@ -119,7 +119,7 @@ export default function PinGate({
           {title}
         </h1>
         <p className="mt-2 text-center font-sans text-caption text-text-on-glass/60">
-          Enter the {role} PIN to continue.
+          {role === "judge" ? "Enter your judge PIN to continue." : `Enter the ${role} PIN to continue.`}
         </p>
 
         <label htmlFor="pin" className="sr-only">

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Loader2, Lock, TriangleAlert, UserRound } from "lucide-react";
-import PinGate, { storedPin } from "../components/PinGate.tsx";
+import PinGate, { clearPin, storedPin } from "../components/PinGate.tsx";
+import { slotView } from "../lib/judgeSlot.ts";
 import { supabase } from "../lib/supabase.ts";
 import {
   actLabel,
@@ -11,8 +12,6 @@ import {
   type Performance,
   type Score,
 } from "../lib/types.ts";
-
-const SLOT_KEY = "gt_judge_slot";
 
 export default function Judge() {
   return (
@@ -29,7 +28,13 @@ function JudgeBoard() {
   // null while the first load is in flight — an empty array would read as "no
   // scores yet" and let the prefill below fire against nothing.
   const [scores, setScores] = useState<Score[] | null>(null);
-  const [slotId, setSlotId] = useState(() => sessionStorage.getItem(SLOT_KEY) ?? "");
+  // Per-judge PINs: the PIN decides the slot, so there is no picker and no way
+  // to switch to another judge. null until judge_my_slot answers.
+  const [mySlotId, setMySlotId] = useState<string | null>(null);
+  const [slotsLoaded, setSlotsLoaded] = useState(false);
+  const [slotError, setSlotError] = useState<string | null>(null);
+  const view = slotView(slots, slotsLoaded ? mySlotId : null);
+  const slotId = view.kind === "ready" ? view.slot.id : "";
 
   const [points, setPoints] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -46,6 +51,24 @@ function JudgeBoard() {
       .eq("is_active", true)
       .order("slot_number");
     setSlots((data ?? []) as JudgeSlot[]);
+    setSlotsLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    void supabase.rpc("judge_my_slot", { p_pin: storedPin("judge") }).then(({ data, error }) => {
+      if (!error) {
+        setMySlotId(data as string);
+        return;
+      }
+      if (error.message === "Incorrect PIN") {
+        // The stored PIN stopped matching (e.g. PINs were reissued): back to
+        // the PIN screen rather than a dead board.
+        clearPin("judge");
+        window.location.reload();
+        return;
+      }
+      setSlotError("Couldn't reach the server — check your connection and reload.");
+    });
   }, []);
 
   const loadAct = useCallback(async () => {
@@ -149,12 +172,11 @@ function JudgeBoard() {
     await loadScores();
   }
 
-  function chooseSlot(id: string) {
-    sessionStorage.setItem(SLOT_KEY, id);
-    setSlotId(id);
+  if (slotError) {
+    return <NoticeCard title="Can't load your judge screen" body={slotError} />;
   }
 
-  if (loading) {
+  if (loading || view.kind === "loading") {
     return (
       <main className="flex min-h-dvh items-center justify-center">
         <Loader2 size={24} strokeWidth={2} className="animate-spin text-gold" aria-label="Loading" />
@@ -162,23 +184,17 @@ function JudgeBoard() {
     );
   }
 
-  const mySlot = slots.find((s) => s.id === slotId) ?? null;
-
-  // The slot is claimed in sessionStorage only — a session tag, not an account
-  // (PRD §4). A slot deactivated by Admin while this tab was open drops out of
-  // `slots`, so the picker comes back rather than submitting into a dead slot.
-  if (!mySlot) {
+  // A slot Admin deactivated (judge count lowered) drops out of `slots`.
+  if (view.kind === "inactive") {
     return (
-      <SlotPicker
-        slots={slots}
-        scores={scores ?? []}
-        onChoose={chooseSlot}
-        subtitle={
-          slotId ? "That judge slot is no longer active. Pick another." : "Which judge are you?"
-        }
+      <NoticeCard
+        title="Not active"
+        body="Your judge number isn't active — ask the admin."
       />
     );
   }
+
+  const mySlot = view.slot;
 
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-8 sm:py-12">
@@ -191,14 +207,10 @@ function JudgeBoard() {
             Nourish GOT <span className="text-gold">Talent</span>
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={() => chooseSlot("")}
-          className="flex min-h-11 items-center gap-2 rounded-button border border-glass-border px-4 font-sans text-button font-semibold text-text-on-glass transition-colors hover:border-gold/60"
-        >
+        <span className="flex min-h-11 items-center gap-2 rounded-button border border-glass-border px-4 font-sans text-button font-semibold text-text-on-glass">
           <UserRound size={20} strokeWidth={2} />
           Judge {mySlot.slot_number}
-        </button>
+        </span>
       </header>
 
       {error && (
@@ -241,17 +253,7 @@ function sumOf(scores: Score[]): number {
 
 /* ------------------------------------------------------------------ */
 
-function SlotPicker({
-  slots,
-  scores,
-  onChoose,
-  subtitle,
-}: {
-  slots: JudgeSlot[];
-  scores: Score[];
-  onChoose: (id: string) => void;
-  subtitle: string;
-}) {
+function NoticeCard({ title, body }: { title: string; body: string }) {
   const reduced = useReducedMotion();
 
   return (
@@ -260,47 +262,10 @@ function SlotPicker({
         initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
         animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1 }}
         transition={{ duration: 0.25, ease: "easeOut" }}
-        className="glass-dense w-full rounded-card p-6"
+        className="glass-dense w-full rounded-card p-6 text-center"
       >
-        <h1 className="font-display text-card-title leading-tight text-text-on-glass">
-          Pick your judge slot
-        </h1>
-        <p className="mt-2 font-sans text-caption text-text-on-glass/60">{subtitle}</p>
-
-        <ul className="mt-6 space-y-2">
-          {slots.map((slot) => {
-            // Taken slots stay selectable: Admin can unlock, and blocking here
-            // would strand a judge whose phone died mid-act.
-            const taken = scores.some((s) => s.judge_slot_id === slot.id && s.locked_at !== null);
-            return (
-              <li key={slot.id}>
-                <button
-                  type="button"
-                  onClick={() => onChoose(slot.id)}
-                  className="flex min-h-12 w-full items-center justify-between rounded-button border border-glass-border px-4 font-sans text-body text-text-on-glass transition-colors hover:border-gold/60"
-                >
-                  <span className="font-semibold">Judge {slot.slot_number}</span>
-                  {taken && (
-                    <span className="font-sans text-caption text-text-on-glass/50">
-                      already scored this act
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-
-        {slots.length === 0 && (
-          <p className="mt-6 font-sans text-body text-text-on-glass/60">
-            No judge slots are active. Ask the admin to add one.
-          </p>
-        )}
-
-        <p className="mt-6 font-sans text-caption text-text-on-glass/50">
-          Nothing is reported per judge. The slot only keeps your scores apart from the other
-          judges&apos; so they can be averaged.
-        </p>
+        <h1 className="font-display text-card-title leading-tight text-text-on-glass">{title}</h1>
+        <p className="mt-2 font-sans text-body text-text-on-glass/60">{body}</p>
       </motion.div>
     </main>
   );
