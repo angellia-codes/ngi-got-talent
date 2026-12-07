@@ -15,7 +15,7 @@ const DURATIONS: Record<string, number> = {
   "GT-006": 298.84, // 5G-5 GORGEUS
   "GT-007": 348.89, // Neng Bohay – Abang Jambret
   "GT-008": 280.27, // Rafael Agung
-  "GT-010": 216.74, // Cas Cis Cus
+  "GT-010": 216.76, // Cas Cis Cus
 };
 
 export const TRACKS: Record<string, Track> = Object.fromEntries(
