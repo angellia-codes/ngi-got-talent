@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pinFromSearch, searchWithoutPin } from "./linkPin.ts";
+import { pinCheckOutcome, pinFromSearch, searchWithoutPin } from "./linkPin.ts";
 
 test("pinFromSearch reads the pin", () => assert.equal(pinFromSearch("?pin=1234"), "1234"));
 
@@ -28,3 +28,31 @@ test("searchWithoutPin drops pin only", () => {
   assert.equal(searchWithoutPin("?a=1&pin=1&pin=2&b=2"), "?a=1&b=2");
   assert.equal(searchWithoutPin(""), "");
 });
+
+test("pinCheckOutcome unlocks on a correct PIN", () =>
+  assert.deepEqual(pinCheckOutcome({ data: true, error: null }, true), {
+    unlock: true,
+    clearPin: false,
+    message: null,
+  }));
+
+test("pinCheckOutcome keeps the PIN when the server can't be reached", () =>
+  assert.deepEqual(pinCheckOutcome({ data: null, error: { message: "Failed to fetch" } }, true), {
+    unlock: false,
+    clearPin: false,
+    message: "Couldn't reach the server — check your connection and reload.",
+  }));
+
+test("pinCheckOutcome flags a wrong link PIN", () =>
+  assert.deepEqual(pinCheckOutcome({ data: false, error: null }, true), {
+    unlock: false,
+    clearPin: true,
+    message: "This link's PIN isn't right — check with the organiser.",
+  }));
+
+test("pinCheckOutcome is silent for a stale typed PIN", () =>
+  assert.deepEqual(pinCheckOutcome({ data: false, error: null }, false), {
+    unlock: false,
+    clearPin: true,
+    message: null,
+  }));

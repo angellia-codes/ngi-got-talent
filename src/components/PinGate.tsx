@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { KeyRound, Loader2, TriangleAlert } from "lucide-react";
 import { supabase } from "../lib/supabase.ts";
 import { inputClass } from "./Select.tsx";
-import { pinFromSearch, searchWithoutPin } from "../lib/linkPin.ts";
+import { pinCheckOutcome, pinFromSearch, searchWithoutPin } from "../lib/linkPin.ts";
 
 export type PinRole = "admin" | "judge";
 
@@ -54,12 +54,11 @@ export default function PinGate({
     if (!checking) return;
     void supabase
       .rpc("verify_pin", { p_pin: storedPin(role), p_role: role })
-      .then(({ data }) => {
-        if (data === true) setUnlocked(true);
-        else {
-          clearPin(role);
-          if (fromLink) setError("This link's PIN isn't right — check with the organiser.");
-        }
+      .then((result) => {
+        const outcome = pinCheckOutcome(result, fromLink);
+        if (outcome.unlock) setUnlocked(true);
+        if (outcome.clearPin) clearPin(role);
+        if (outcome.message) setError(outcome.message);
         setChecking(false);
       });
   }, [checking, role, fromLink]);
