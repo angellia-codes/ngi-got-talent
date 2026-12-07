@@ -21,7 +21,8 @@
 
 do $$
 declare
-  v_judge_pin text;
+  v_judge_pin text;  -- slot 1's PIN (per-judge PINs migration)
+  v_pin3      text;
   v_admin_pin text;
   v_outlet    uuid;
   v_act       uuid;
@@ -34,7 +35,10 @@ declare
   v_n         int;
   v_avg       numeric;
 begin
-  select value into v_judge_pin from private.app_secrets where key = 'judge_pin';
+  select p.pin into v_judge_pin from private.judge_slot_pins p
+    join judge_slots s on s.id = p.judge_slot_id where s.slot_number = 1;
+  select p.pin into v_pin3 from private.judge_slot_pins p
+    join judge_slots s on s.id = p.judge_slot_id where s.slot_number = 3;
   select value into v_admin_pin from private.app_secrets where key = 'admin_pin';
   select id into v_outlet from outlets order by display_order limit 1;
   select leaderboard_state, judge_count into v_state, v_judges from event_settings where id = 1;
@@ -89,7 +93,8 @@ begin
 
   perform admin_update_settings(v_admin_pin, null, 2);
   begin
-    perform judge_submit_scores(v_judge_pin, v_act, v_slot3, v_points);
+    -- Slot 3's own PIN, so the ownership check passes and the inactive check is what fires.
+    perform judge_submit_scores(v_pin3, v_act, v_slot3, v_points);
     raise exception 'REGRESSION: a deactivated judge slot was allowed to score';
   exception when raise_exception then
     if sqlerrm like 'REGRESSION%' then raise; end if;
